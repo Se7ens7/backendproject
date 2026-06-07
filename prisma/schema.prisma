@@ -1,0 +1,136 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider   = "prisma-client"
+  engineType = "client"
+  output     = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  User
+  Editor
+  Admin
+  HeadAdmin
+}
+
+enum EquipmentType {
+  Firearm
+  Sword
+  Spike
+  Tool
+  HeavyWeaponry
+  Munition
+  Armor
+}
+
+enum RegimentType {
+  LineInfantry
+  LightInfantry
+  Artillery
+  Cavalry
+  Navy
+}
+
+model User {
+  id        String     @id @unique @default(uuid()) @db.Uuid
+  email     String     @unique @db.VarChar(255)
+  password  String
+  username  String
+  role      Role       @default(User)
+  sessions  Session[]
+  favorites Regiment[]
+}
+
+model Session {
+  id          String   @id @unique @default(uuid()) @db.Uuid
+  activeFrom  DateTime @default(now())
+  activeUntil DateTime
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Regiment {
+  id                String       @id @unique @default(uuid()) @db.Uuid
+  name              String       @unique
+  nickname          String?
+  yearFormed        DateTime?
+  imageURL          String?
+  imageCOA          String?
+  manPower          Int?
+  type              RegimentType
+  description       String?
+  nation            Nation       @relation(fields: [nationId], references: [id], onDelete: Restrict)
+  nationId          String       @db.Uuid
+  equipment         Equipment[]  @relation("RegimentEquipment")
+  campaigns         Campaign[]   @relation("RegimentCampaign")
+  battlesAsAttacker Battle[]     @relation("AttackerRegiment")
+  battlesAsDefender Battle[]     @relation("DefenderRegiment")
+  favoritedBy       User[]
+}
+
+model Nation {
+  id                  String     @id @unique @default(uuid()) @db.Uuid
+  name                String     @unique
+  leader              String
+  imageURL            String?
+  capital             String
+  major               Boolean
+  nationType          NationType @relation(fields: [nationTypeId], references: [id])
+  regiments           Regiment[]
+  nationTypeId        String     @db.Uuid
+  campaignsAsAttacker Campaign[] @relation("Attackers")
+  campaignsAsDefender Campaign[] @relation("Defenders")
+}
+
+model Equipment {
+  id          String        @id @unique @default(uuid()) @db.Uuid
+  name        String        @unique
+  description String?
+  imageURL    String?
+  type        EquipmentType
+  regiment    Regiment[]    @relation("RegimentEquipment")
+}
+
+model Campaign {
+  id              String     @id @unique @default(uuid()) @db.Uuid
+  name            String     @unique
+  imageURL        String?
+  description     String?
+  descriptionLong String
+  startDate       DateTime
+  endDate         DateTime
+  attackers       Nation[]   @relation("Attackers")
+  defenders       Nation[]   @relation("Defenders")
+  regiments       Regiment[] @relation("RegimentCampaign")
+  battle          Battle[]
+}
+
+model Battle {
+  id                  String     @id @unique @default(uuid()) @db.Uuid
+  name                String
+  description         String?
+  startDate           DateTime
+  attackerVictory     Boolean
+  attackerRegiments   Regiment[] @relation("AttackerRegiment")
+  defenderRegiments   Regiment[] @relation("DefenderRegiment")
+  casualtiesAttackers Int?
+  casualtiesDefenders Int?
+  campaign            Campaign   @relation(fields: [campaignId], references: [id])
+  campaignId          String     @db.Uuid
+}
+
+model NationType {
+  id          String   @id @unique @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String
+  nation      Nation[]
+}
